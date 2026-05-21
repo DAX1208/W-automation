@@ -2,108 +2,158 @@
 
 This repository contains an n8n workflow that receives WhatsApp messages, uses an AI model to generate replies, and sends the response back over WhatsApp.
 
-## Overview
+## What this workflow does
 
-The workflow uses these n8n nodes:
-- `WhatsApp Trigger` to receive incoming WhatsApp messages
-- `AI Agent` to process the message with an LLM
-- `Simple Memory` to store recent conversation context per user
-- `Groq Chat Model` to generate replies
-- `Send message` to send the AI response back on WhatsApp
+- Receives incoming WhatsApp text messages.
+- Sends the message text to an AI agent.
+- Uses session memory so the bot keeps recent chat context per user.
+- Sends the AI-generated reply back over WhatsApp.
 
-## Prerequisites
+## What you need to run this bot
 
 1. n8n installed and running.
-2. A WhatsApp Business API provider or WhatsApp OAuth credentials configured in n8n.
+2. A WhatsApp API provider or WhatsApp OAuth credential configured in n8n.
 3. A Groq API credential configured in n8n.
-4. Access to the workflow import/export JSON file: `W-automation.json`.
+4. Access to the workflow JSON file: `W-automation.json`.
+5. A public webhook URL or n8n cloud access if WhatsApp messages must reach your local n8n instance.
 
-## Setup Steps
+### What is required and why
 
-### 1. Import the workflow
+- `n8n`: this is the automation platform that runs the workflow.
+- `WhatsApp credentials`: WhatsApp messages arrive through the `WhatsApp Trigger` node, so this is required.
+- `Groq credentials`: the workflow uses the `Groq Chat Model` node to generate replies.
+- `W-automation.json`: the workflow definition itself.
+- Public webhook access: required if your n8n instance is running locally and WhatsApp must call it.
+
+> If you already have n8n Cloud or an externally-hosted n8n instance, you do not need ngrok or a tunnel.
+
+## Install n8n
+
+### Option 1: Install with npm
+
+1. Install Node.js 20+ from https://nodejs.org
+2. Run:
+   ```powershell
+   npm install n8n -g
+   n8n start
+   ```
+
+### Option 2: Run with Docker
+
+1. Install Docker Desktop.
+2. Run:
+   ```powershell
+   docker run -it --rm -p 5678:5678 -v %USERPROFILE%\.n8n:/home/node/.n8n n8nio/n8n
+   ```
+
+### Option 3: Use n8n Cloud or n8n Desktop
+
+- n8n Cloud is the easiest if you want public access without setting up hosting.
+- n8n Desktop is available for Windows and works locally.
+
+## Configure WhatsApp credentials in n8n
+
+1. Open n8n and go to `Credentials`.
+2. Create a new WhatsApp credential using your provider details.
+3. If using a local instance, make sure the WhatsApp provider can reach your webhook URL.
+4. For the `WhatsApp Trigger` node, set `updates` to `messages`.
+
+### Common providers
+
+- WhatsApp Business API providers
+- 360dialog
+- Twilio WhatsApp
+- Meta/WhatsApp Cloud API
+
+## Configure Groq credentials in n8n
+
+1. Open `Credentials` in n8n.
+2. Add your Groq API key.
+3. Save it with a name you can select in the `Groq Chat Model` node.
+
+> If you do not want to use Groq, you can replace the `Groq Chat Model` node with another supported LLM node, but this workflow file is built for Groq.
+
+## Import the workflow
 
 1. Open n8n.
 2. Go to `Workflows`.
 3. Click `Import from file`.
 4. Select `W-automation.json`.
+5. Save the workflow.
 
-### 2. Configure WhatsApp Trigger
+## Configure the workflow nodes
 
-1. Open the `WhatsApp Trigger` node.
-2. Select or create the WhatsApp credential.
-3. Set `updates` to `messages`.
-4. The workflow reads the incoming text from `{{$json["messages"][0]["text"]["body"]}}`.
+### WhatsApp Trigger
 
-### 3. Configure the AI Agent
+- `updates`: `messages`
+- This node receives incoming WhatsApp messages.
 
-1. Open the `AI Agent` node.
-2. Set `promptType` to `define`.
-3. In the `text` field, use the incoming WhatsApp text:
-   ```
-   ={{ $('WhatsApp Trigger').item.json.messages[0].text.body }}
-   ```
-4. Add a short system message to guide the AI:
-   ```
-   You are a helpful WhatsApp AI assistant.
-   Reply in a short, friendly, and clear manner.
-   Keep answers concise and suitable for WhatsApp chat.
-   ```
+### AI Agent
 
-### 4. Configure Simple Memory
+- `promptType`: `define`
+- `text`:
+  ```
+  ={{ $('WhatsApp Trigger').item.json.messages[0].text.body }}
+  ```
+- `options.systemMessage`:
+  ```
+  You are a helpful WhatsApp AI assistant.
+  Reply in a short, friendly, and clear manner.
+  Keep answers concise and suitable for WhatsApp chat.
+  ```
 
-1. Open the `Simple Memory` node.
-2. Use `customKey` for `sessionIdType`.
-3. Set `sessionKey` to the sender WhatsApp ID:
-   ```
-   ={{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}
-   ```
-4. Set `contextWindowLength` to `15` to keep recent chat context.
+### Simple Memory
 
-### 5. Configure the Groq Chat Model
+- `sessionIdType`: `customKey`
+- `sessionKey`:
+  ```
+  ={{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}
+  ```
+- `contextWindowLength`: `15`
 
-1. Open the `Groq Chat Model` node.
-2. Select the Groq API credential.
-3. Set the model to `llama-3.3-70b-versatile` or another supported chat model.
+### Groq Chat Model
 
-### 6. Configure the Send message node
+- Select your Groq API credential.
+- `model`: `llama-3.3-70b-versatile` (or another supported chat model).
 
-1. Open the `Send message` node.
-2. Select the WhatsApp credential.
-3. Set `phoneNumberId` to the incoming phone number ID:
-   ```
-   ={{ $('WhatsApp Trigger').item.json.metadata.phone_number_id }}
-   ```
-4. Set `recipientPhoneNumber` to the sender number:
-   ```
-   ={{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}
-   ```
-5. Set `textBody` to the AI agent output:
-   ```
-   ={{ $('AI Agent').item.json.output }}
-   ```
+### Send message
 
-## Workflow Connections
+- `phoneNumberId`:
+  ```
+  ={{ $('WhatsApp Trigger').item.json.metadata.phone_number_id }}
+  ```
+- `recipientPhoneNumber`:
+  ```
+  ={{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}
+  ```
+- `textBody`:
+  ```
+  ={{ $('AI Agent').item.json.output }}
+  ```
 
-The imported workflow connects the nodes like this:
+## Workflow connections
+
 - `WhatsApp Trigger` → `AI Agent`
 - `Simple Memory` → `AI Agent` (memory input)
 - `Groq Chat Model` → `AI Agent` (language model input)
 - `AI Agent` → `Send message`
 
-## Deploying and Testing
+## Deploying and testing
 
 1. Activate the workflow in n8n.
-2. Send a WhatsApp message to the configured WhatsApp number.
-3. The bot should reply automatically with the AI-generated text.
+2. Make sure WhatsApp webhooks are configured and reachable.
+3. Send a WhatsApp message to the connected WhatsApp number.
+4. The bot should reply automatically.
 
-## Customization Tips
+## Notes for other users
 
-- To support attachments or non-text content, add conditional logic before sending the message.
-- To improve replies, adjust the system prompt in `AI Agent`.
-- To log incoming and outgoing messages, add additional `Set` or `Function` nodes.
+- `n8n` is required because it runs the workflow.
+- `WhatsApp credentials` are required to receive and send messages.
+- `Groq credentials` are required to generate AI responses.
+- A public webhook URL is required only if WhatsApp must reach a local n8n instance.
 
-## Notes
+## Optional improvements
 
-- This workflow keeps session memory by WhatsApp sender ID, so replies can use recent conversation context.
-- If you change credential names or node IDs, update the expressions accordingly.
-- Keep your WhatsApp and Groq credentials secure.
+- Add error handling with `IF` or `Webhook Response` nodes.
+- Support attachments by checking message type before sending.
+- Customize the system prompt for more specific responses.
