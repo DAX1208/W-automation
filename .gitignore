@@ -1,0 +1,9 @@
+# Ignore local system and temporary files
+desktop.ini
+Screenshot 2026-05-21 161221.png
+
+# Ignore node_modules if you add Node/NPM files later
+node_modules/
+
+# Ignore n8n local files
+.n8n/
