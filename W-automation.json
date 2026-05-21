@@ -1,0 +1,174 @@
+{
+  "name": "W-automation",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('WhatsApp Trigger').item.json.messages[0].text.body }}",
+        "options": {
+          "systemMessage": "You are a helpful WhatsApp AI assistant.\nReply in a short, friendly, and clear manner.\nKeep answers concise and suitable for WhatsApp chat."
+        }
+      },
+      "id": "47d999ae-9357-4835-ac07-fd11f05a9312",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.6,
+      "position": [
+        -336,
+        -32
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "notes": "Central AI Agent — connects Chat Model, Memory, and Tools to process user messages."
+    },
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {
+          "messageStatusUpdates": []
+        }
+      },
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -32
+      ],
+      "id": "c899e392-fcb3-4026-b122-8be3931f490b",
+      "name": "WhatsApp Trigger",
+      "webhookId": "155e9698-e581-47a6-a992-612031e3fe36",
+      "credentials": {
+        "whatsAppTriggerApi": {
+          "id": "zm4S56dDoFk6IBdr",
+          "name": "WhatsApp OAuth account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "={{ $('WhatsApp Trigger').item.json.metadata.phone_number_id }}",
+        "recipientPhoneNumber": "={{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}",
+        "textBody": "={{ $('AI Agent').item.json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        16,
+        -32
+      ],
+      "id": "2930b61e-3f48-4629-b998-16d8b6b4dc7d",
+      "name": "Send message",
+      "webhookId": "0b96332a-12e0-44db-85ad-78c757aee8cc",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "QMcDpcIfgGMYc0P1",
+          "name": "WhatsApp account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}",
+        "contextWindowLength": 15
+      },
+      "id": "8c6b2045-9178-410d-b197-686b4f5f3cda",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.2,
+      "position": [
+        -240,
+        192
+      ],
+      "notes": "Keeps last 10 messages in memory per user (keyed by WhatsApp number) for context-aware replies."
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -336,
+        192
+      ],
+      "id": "25ee8c18-98f5-467b-a034-8d1e0387a1d2",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "myz9uADmJygdctdn",
+          "name": "Groq account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message": {
+      "main": [
+        []
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "6a881db6-3f41-4079-9596-ec92c64976d2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fe1216196bf66cea97cb63acfcdc6053a58079b7d50c17a6c3057ca93b6e674c"
+  },
+  "id": "ek86f1mr2qo7w7Mj",
+  "tags": []
+}
